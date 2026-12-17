@@ -1,0 +1,749 @@
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HRMS Check-In">
+    <link rel="manifest" href='data:application/manifest+json,{"name":"HRMS Mobile Check-In","short_name":"HRMS","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#4f46e5","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 192 192%27%3E%3Crect width=%27192%27 height=%27192%27 rx=%2742%27 fill=%27%234f46e5%27/%3E%3Ctext x=%2796%27 y=%27118%27 font-size=%2784%27 font-family=%27sans-serif%27 font-weight=%27bold%27 text-anchor=%27middle%27 fill=%27white%27%3EHR%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'>
+    <title>Custom HRMS Mobile Check-In</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono for API Payload -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    boxShadow: {
+                        'phone': '0 25px 60px -15px rgba(15, 23, 42, 0.25), 0 0 0 1px rgba(15, 23, 42, 0.08)',
+                        'punch-idle': '0 14px 30px -6px rgba(79, 70, 229, 0.45), inset 0 2px 4px rgba(255,255,255,0.3)',
+                        'punch-active': '0 14px 30px -6px rgba(16, 185, 129, 0.45), inset 0 2px 4px rgba(255,255,255,0.3)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Smooth custom scrollbar inside mobile frame */
+        .app-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .app-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .app-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.7;
+            }
+            100% {
+                transform: scale(1.22);
+                opacity: 0;
+            }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        .api-drawer {
+            transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex items-center justify-center sm:p-6 p-0 font-sans selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Subtle Desktop Background Accent -->
+    <div class="fixed inset-0 -z-10 overflow-hidden pointer-events-none hidden sm:block">
+        <div class="absolute -top-40 -right-40 w-96 h-96 bg-indigo-200/40 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-emerald-200/40 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Mobile Phone Viewport Frame -->
+    <div class="relative w-full sm:w-[400px] h-screen sm:h-[830px] bg-slate-50 sm:rounded-[2.75rem] sm:shadow-phone sm:border-[8px] sm:border-slate-900 flex flex-col overflow-hidden">
+
+        <!-- Simulated Mobile Notch / Status Bar (Desktop Preview Only) -->
+        <div class="bg-indigo-600 text-white px-6 pt-3 pb-1 flex items-center justify-between text-[11px] font-medium shrink-0 select-none">
+            <span id="status-bar-time">18:01</span>
+            <!-- Dynamic Island Pill -->
+            <div class="hidden sm:block w-24 h-5 bg-slate-900 rounded-full mx-auto -mt-1"></div>
+            <div class="flex items-center gap-1.5">
+                <i data-lucide="signal" class="w-3.5 h-3.5"></i>
+                <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+                <i data-lucide="battery-full" class="w-4 h-4"></i>
+            </div>
+        </div>
+
+        <!-- 1. Header with Greeting, ID & Live Digital Clock -->
+        <header class="bg-indigo-600 text-white px-5 pt-3 pb-6 rounded-b-[1.75rem] shadow-md shrink-0 relative z-10">
+            <div class="flex items-start justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-full bg-white/15 border border-white/25 flex items-center justify-center font-bold text-sm tracking-wide shadow-inner">
+                        RS
+                    </div>
+                    <div>
+                        <p class="text-indigo-100 text-xs font-medium tracking-wide" id="greeting-text">Good Evening,</p>
+                        <h1 class="text-lg font-bold leading-tight tracking-tight">Rahul Sharma</h1>
+                        <div class="inline-flex items-center gap-1 mt-0.5 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold tracking-wider text-indigo-50">
+                            <i data-lucide="badge-check" class="w-3 h-3 text-emerald-300"></i>
+                            EMP-2041
+                        </div>
+                    </div>
+                </div>
+                <button type="button" onclick="showToast('All attendance logs synced with HRMS')" class="p-2 rounded-full bg-white/10 hover:bg-white/20 transition active:scale-95 relative" aria-label="Sync status">
+                    <i data-lucide="refresh-cw" class="w-4 h-4 text-white"></i>
+                    <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 border border-indigo-600"></span>
+                </button>
+            </div>
+
+            <!-- Live Clock & Date -->
+            <div class="mt-5 flex items-baseline justify-between bg-indigo-700/50 border border-white/10 rounded-2xl px-4 py-3 backdrop-blur-sm">
+                <div>
+                    <div id="live-clock" class="text-2xl font-bold tracking-tight tabular-nums leading-none">06:01:00 PM</div>
+                    <div id="live-date" class="text-xs text-indigo-100 font-medium mt-1">Thursday, 17 December 2026</div>
+                </div>
+                <div class="text-right">
+                    <span class="inline-block px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
+                        IST (UTC+5:30)
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Scrollable Main Content -->
+        <main class="flex-1 overflow-y-auto app-scroll px-4 pt-4 pb-20 space-y-4">
+
+            <!-- 2. Live Shift & Location Status Card -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <div class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600">
+                            <i data-lucide="clock" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Assigned Shift</p>
+                            <p class="text-sm font-bold text-slate-800">General Shift: 9:30 AM – 6:30 PM</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Verification Badges -->
+                <div class="flex flex-col gap-2 pt-2.5 border-t border-slate-100">
+                    <div id="geofence-badge" class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200/70 transition-colors">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                            <span id="geofence-text" class="text-xs font-semibold text-emerald-800">Within Office Geofence • Ulwe Office</span>
+                        </div>
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    </div>
+
+                    <div id="wifi-badge" class="flex items-center justify-between px-3 py-2 rounded-xl bg-sky-50 border border-sky-200/70 transition-colors">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="wifi" class="w-4 h-4 text-sky-600 shrink-0"></i>
+                            <span id="wifi-text" class="text-xs font-semibold text-sky-800">Connected to Office Wi-Fi</span>
+                        </div>
+                        <span id="wifi-status-tag" class="text-[10px] font-bold text-sky-700 bg-sky-100 px-1.5 py-0.5 rounded">Verified</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. Primary Punch Action Button & Elapsed Timer -->
+            <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col items-center">
+                <div id="shift-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold mb-4">
+                    <span id="status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                    <span id="status-summary">Not punched in yet</span>
+                </div>
+
+                <!-- Circular Punch Button with Pulse Ring -->
+                <div class="relative flex items-center justify-center my-1">
+                    <div id="pulse-ring" class="hidden absolute inset-0 rounded-full bg-emerald-400/35 animate-pulse-ring pointer-events-none"></div>
+                    <button type="button" id="punch-btn" onclick="handlePunchToggle()" class="relative w-44 h-44 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-punch-idle flex flex-col items-center justify-center transition-all duration-300 active:scale-95 hover:brightness-105 cursor-pointer border-4 border-white">
+                        <i data-lucide="fingerprint" class="w-10 h-10 mb-1.5 opacity-95"></i>
+                        <span id="punch-label" class="text-xl font-extrabold tracking-wide leading-tight">PUNCH IN</span>
+                        <span id="punch-sublabel" class="text-[11px] text-indigo-100 font-medium mt-1">Tap to start shift</span>
+                    </button>
+                </div>
+
+                <!-- Quick Break Button -->
+                <button type="button" id="break-btn" onclick="toggleBreak()" disabled class="mt-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border border-slate-200 text-slate-400 bg-slate-50 transition disabled:opacity-60 disabled:cursor-not-allowed">
+                    <i data-lucide="coffee" class="w-3.5 h-3.5"></i>
+                    <span id="break-label">Start Break</span>
+                </button>
+            </section>
+
+            <!-- 4. Work Mode Quick-Toggle, Note & Custom Date/Time -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Work Mode</label>
+                    <span id="mode-indicator" class="text-[11px] font-semibold text-indigo-600">Office Selected</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl" role="group" aria-label="Work Mode">
+                    <button type="button" onclick="setWorkMode('Office')" data-mode="Office" class="mode-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold bg-white text-indigo-600 shadow-sm transition-all">
+                        <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                        Office
+                    </button>
+                    <button type="button" onclick="setWorkMode('Field Visit')" data-mode="Field Visit" class="mode-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                        <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                        Field
+                    </button>
+                    <button type="button" onclick="setWorkMode('WFH')" data-mode="WFH" class="mode-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all">
+                        <i data-lucide="home" class="w-3.5 h-3.5"></i>
+                        WFH
+                    </button>
+                </div>
+
+                <!-- Add Note / Client Location Input -->
+                <div class="relative">
+                    <i data-lucide="file-text" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="punch-note" placeholder="Add note / client location (optional)" class="w-full pl-9 pr-3 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition placeholder:text-slate-400 text-slate-700 font-medium">
+                </div>
+
+                <!-- Custom Date & Time Toggle (Manual / Regularization Punch) -->
+                <div class="pt-2.5 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="p-1.5 rounded-lg bg-amber-50 text-amber-600">
+                                <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+                            </div>
+                            <div>
+                                <p class="text-xs font-semibold text-slate-800 leading-tight">Use Custom Date &amp; Time</p>
+                                <p class="text-[10px] text-slate-400 font-medium">Missed punch regularization / backdated</p>
+                            </div>
+                        </div>
+                        <button type="button" id="custom-time-toggle" onclick="toggleCustomTime()" role="switch" aria-checked="false" aria-label="Use Custom Date & Time" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500/30">
+                            <span id="custom-time-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                        </button>
+                    </div>
+
+                    <!-- Collapsible Custom Date & Time Fields -->
+                    <div id="custom-time-panel" class="hidden mt-3 p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="custom-date" class="block text-[10px] font-semibold uppercase tracking-wider text-amber-800 mb-1">Date</label>
+                                <input type="date" id="custom-date" class="w-full px-2.5 py-2 text-xs bg-white border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-700 font-medium">
+                            </div>
+                            <div>
+                                <label for="custom-time" class="block text-[10px] font-semibold uppercase tracking-wider text-amber-800 mb-1">Time</label>
+                                <input type="time" id="custom-time" class="w-full px-2.5 py-2 text-xs bg-white border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-700 font-medium">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-semibold uppercase tracking-wider text-amber-800 mb-1">Punch Type</label>
+                            <div class="grid grid-cols-2 gap-1.5 bg-amber-100/70 p-1 rounded-lg">
+                                <button type="button" onclick="setCustomPunchType('IN')" data-punch-type="IN" class="custom-type-btn py-1.5 rounded-md text-xs font-bold bg-white text-amber-700 shadow-sm transition-all">IN</button>
+                                <button type="button" onclick="setCustomPunchType('OUT')" data-punch-type="OUT" class="custom-type-btn py-1.5 rounded-md text-xs font-bold text-amber-800/70 hover:text-amber-900 transition-all">OUT</button>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <i data-lucide="message-square" class="w-3.5 h-3.5 text-amber-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text" id="custom-reason" placeholder="Reason / Note (e.g., Missed biometric punch)" class="w-full pl-8 pr-2.5 py-2 text-xs bg-white border border-amber-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 placeholder:text-slate-400 text-slate-700 font-medium">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. Today's Punch Timeline -->
+            <section class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Today's Punch Timeline</h2>
+                    <span id="log-count" class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 entries</span>
+                </div>
+                <div id="timeline-container" class="space-y-3">
+                    <div id="timeline-empty" class="text-center py-4 text-xs text-slate-400">
+                        No punches recorded yet today.
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- 6. Collapsible Bottom "API Payload Preview" Drawer -->
+        <div id="api-drawer" class="api-drawer absolute inset-x-0 bottom-0 z-30 bg-slate-900 text-slate-100 rounded-t-2xl shadow-2xl border-t border-slate-700 flex flex-col" style="height: 310px; transform: translateY(254px);">
+            <button type="button" onclick="toggleApiDrawer()" class="w-full h-14 px-4 flex items-center justify-between shrink-0 hover:bg-slate-800/80 rounded-t-2xl transition cursor-pointer">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold">POST</span>
+                    <div class="text-left">
+                        <p class="text-xs font-semibold text-white leading-tight">API Payload Preview</p>
+                        <p class="text-[10px] font-mono text-slate-400">https://api.peopleapps.in/Employee</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="api-badge" class="hidden text-[10px] font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full">200 OK</span>
+                    <i id="drawer-chevron" data-lucide="chevron-up" class="w-4 h-4 text-slate-400 transition-transform duration-300"></i>
+                </div>
+            </button>
+
+            <div class="flex-1 px-4 pb-4 overflow-hidden flex flex-col">
+                <div class="flex items-center gap-2 mb-2">
+                    <input type="password" id="api-token" placeholder="Bearer Token / API Key (optional)" class="flex-1 px-2.5 py-1.5 text-[10px] font-mono bg-slate-950 border border-slate-700 rounded-lg text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500">
+                    <button type="button" id="live-sync-toggle" onclick="toggleLiveSync()" class="px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 shrink-0 transition">
+                        Live: ON
+                    </button>
+                </div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Request Body (JSON)</span>
+                    <button type="button" onclick="copyPayload()" class="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-300 hover:text-indigo-200 transition">
+                        <i data-lucide="copy" class="w-3 h-3"></i>
+                        Copy
+                    </button>
+                </div>
+                <pre id="api-json-preview" class="flex-1 overflow-y-auto app-scroll bg-slate-950 rounded-xl p-3 text-[11px] font-mono leading-relaxed text-emerald-300 border border-slate-800 select-all"></pre>
+            </div>
+        </div>
+
+        <!-- Custom Toast Notification (No alert()) -->
+        <div id="toast" class="pointer-events-none fixed sm:absolute top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl opacity-0 -translate-y-2 transition-all duration-300 flex items-center gap-2 whitespace-nowrap">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-text">Action completed</span>
+        </div>
+
+    </div>
+
+    <script>
+        // Application State
+        let isPunchedIn = false;
+        let onBreak = false;
+        let punchInTime = null;
+        let elapsedInterval = null;
+        let workMode = 'Office';
+        let drawerOpen = false;
+        let useCustomTime = false;
+        let customPunchType = 'IN';
+        let liveSyncEnabled = true;
+        const HRMS_API_URL = 'https://api.peopleapps.in/Employee';
+        let toastTimeout = null;
+        const timelineEvents = [];
+
+        const modeConfig = {
+            'Office': {
+                lat: 18.9696,
+                lng: 73.0258,
+                geofence: 'Within Office Geofence • Ulwe Office',
+                wifi: 'Connected to Office Wi-Fi',
+                tag: 'Verified'
+            },
+            'Field Visit': {
+                lat: 19.0760,
+                lng: 72.8777,
+                geofence: 'GPS Active • Field Location Tagged',
+                wifi: 'Mobile Data (4G/5G)',
+                tag: 'GPS'
+            },
+            'WFH': {
+                lat: 19.0330,
+                lng: 73.0297,
+                geofence: 'Remote Check-In • Home Network',
+                wifi: 'Home Wi-Fi / Broadband',
+                tag: 'Remote'
+            }
+        };
+
+        // Initialize Icons & Live Clock
+        function init() {
+            lucide.createIcons();
+            updateClock();
+            setInterval(updateClock, 1000);
+            initCustomDateTimeDefaults();
+            updateApiPreview('PREVIEW', false);
+        }
+
+        // Live Clock & Greeting
+        function updateClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const statusStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+            const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            const hr = now.getHours();
+
+            document.getElementById('live-clock').textContent = timeStr.toUpperCase();
+            document.getElementById('status-bar-time').textContent = statusStr;
+            document.getElementById('live-date').textContent = dateStr;
+            document.getElementById('greeting-text').textContent =
+                hr < 12 ? 'Good Morning,' : hr < 17 ? 'Good Afternoon,' : 'Good Evening,';
+        }
+
+        function formatShortTime(dateObj) {
+            return dateObj.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase();
+        }
+
+        // Work Mode Switcher
+        function setWorkMode(mode) {
+            workMode = mode;
+            const cfg = modeConfig[mode];
+            document.getElementById('mode-indicator').textContent = `${mode} Selected`;
+            document.getElementById('geofence-text').textContent = cfg.geofence;
+            document.getElementById('wifi-text').textContent = cfg.wifi;
+            document.getElementById('wifi-status-tag').textContent = cfg.tag;
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                if (btn.dataset.mode === mode) {
+                    btn.className = 'mode-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold bg-white text-indigo-600 shadow-sm transition-all';
+                } else {
+                    btn.className = 'mode-btn flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all';
+                }
+            });
+
+            updateApiPreview(useCustomTime ? `MANUAL_${customPunchType}_READY` : (isPunchedIn ? 'PUNCH_OUT_READY' : 'PUNCH_IN_READY'), false);
+        }
+
+        // Pre-fill Custom Date & Time inputs with current local date/time
+        function initCustomDateTimeDefaults() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const hh = String(now.getHours()).padStart(2, '0');
+            const min = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('custom-date').value = `${yyyy}-${mm}-${dd}`;
+            document.getElementById('custom-time').value = `${hh}:${min}`;
+        }
+
+        // Build Date object from Custom Date & Time inputs
+        function getCustomDateObj() {
+            const d = document.getElementById('custom-date').value;
+            const t = document.getElementById('custom-time').value;
+            if (!d || !t) return new Date();
+            const parsed = new Date(`${d}T${t}:00`);
+            return isNaN(parsed.getTime()) ? new Date() : parsed;
+        }
+
+        // Toggle Custom Date & Time Panel
+        function toggleCustomTime() {
+            useCustomTime = !useCustomTime;
+            const toggleBtn = document.getElementById('custom-time-toggle');
+            const knob = document.getElementById('custom-time-knob');
+            const panel = document.getElementById('custom-time-panel');
+
+            toggleBtn.setAttribute('aria-checked', String(useCustomTime));
+            if (useCustomTime) {
+                toggleBtn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-amber-500 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500/30';
+                knob.className = 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-5';
+                panel.classList.remove('hidden');
+            } else {
+                toggleBtn.className = 'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-200 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-amber-500/30';
+                knob.className = 'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-0';
+                panel.classList.add('hidden');
+            }
+
+            syncPunchButtonUI();
+            updateApiPreview(useCustomTime ? `MANUAL_${customPunchType}_READY` : (isPunchedIn ? 'PUNCH_OUT_READY' : 'PUNCH_IN_READY'), false);
+        }
+
+        // Select Custom Punch Type (IN / OUT)
+        function setCustomPunchType(type) {
+            customPunchType = type;
+            document.querySelectorAll('.custom-type-btn').forEach(btn => {
+                if (btn.dataset.punchType === type) {
+                    btn.className = 'custom-type-btn py-1.5 rounded-md text-xs font-bold bg-white text-amber-700 shadow-sm transition-all';
+                } else {
+                    btn.className = 'custom-type-btn py-1.5 rounded-md text-xs font-bold text-amber-800/70 hover:text-amber-900 transition-all';
+                }
+            });
+            syncPunchButtonUI();
+            updateApiPreview(`MANUAL_${customPunchType}_READY`, false);
+        }
+
+        // Update Main Circular Button Appearance based on Live vs Custom Mode
+        function syncPunchButtonUI() {
+            const btn = document.getElementById('punch-btn');
+            const label = document.getElementById('punch-label');
+            const sublabel = document.getElementById('punch-sublabel');
+            const pulse = document.getElementById('pulse-ring');
+
+            if (useCustomTime) {
+                btn.className = 'relative w-44 h-44 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg flex flex-col items-center justify-center transition-all duration-300 active:scale-95 hover:brightness-105 cursor-pointer border-4 border-white';
+                label.textContent = `MANUAL ${customPunchType}`;
+                sublabel.textContent = 'Tap to submit custom';
+                pulse.classList.add('hidden');
+            } else if (isPunchedIn) {
+                btn.className = 'relative w-44 h-44 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 text-white shadow-punch-active flex flex-col items-center justify-center transition-all duration-300 active:scale-95 hover:brightness-105 cursor-pointer border-4 border-white';
+                label.textContent = 'PUNCH OUT';
+                pulse.classList.remove('hidden');
+            } else {
+                btn.className = 'relative w-44 h-44 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-punch-idle flex flex-col items-center justify-center transition-all duration-300 active:scale-95 hover:brightness-105 cursor-pointer border-4 border-white';
+                label.textContent = 'PUNCH IN';
+                sublabel.textContent = 'Tap to start shift';
+                pulse.classList.add('hidden');
+            }
+        }
+
+        // Elapsed Shift Timer
+        function updateElapsedLabel() {
+            if (!punchInTime || useCustomTime) return;
+            const diffSec = Math.floor((Date.now() - punchInTime.getTime()) / 1000);
+            const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+            const s = String(diffSec % 60).padStart(2, '0');
+            document.getElementById('punch-sublabel').textContent = `Active • ${h}:${m}:${s}`;
+        }
+
+        // Main Punch In / Punch Out Toggle
+        async function handlePunchToggle() {
+            const now = new Date();
+            const pill = document.getElementById('shift-status-pill');
+            const dot = document.getElementById('status-dot');
+            const summary = document.getElementById('status-summary');
+            const breakBtn = document.getElementById('break-btn');
+            const noteVal = document.getElementById('punch-note').value.trim();
+
+            if (useCustomTime) {
+                const customDate = getCustomDateObj();
+                const customReason = document.getElementById('custom-reason').value.trim() || noteVal;
+                const displayType = customPunchType === 'IN' ? 'Punch In' : 'Punch Out';
+                const statusKey = customPunchType === 'IN' ? 'PUNCH_IN' : 'PUNCH_OUT';
+
+                addTimelineEvent(displayType, customDate, workMode, customReason, 'amber', true);
+                const payload = updateApiPreview(statusKey, false);
+                document.getElementById('custom-reason').value = '';
+                document.getElementById('punch-note').value = '';
+                await sendToHrmsApi(payload, `Manual ${displayType} logged`);
+                return;
+            }
+
+            let statusKey;
+            let toastMsg;
+            if (!isPunchedIn) {
+                isPunchedIn = true;
+                punchInTime = now;
+                pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[11px] font-semibold mb-4';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                summary.textContent = `Checked in at ${formatShortTime(now)}`;
+                breakBtn.disabled = false;
+                breakBtn.className = 'mt-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border border-amber-200 text-amber-700 bg-amber-50 hover:bg-amber-100 transition cursor-pointer';
+
+                addTimelineEvent('Punch In', now, workMode, noteVal, 'emerald', false);
+                statusKey = 'PUNCH_IN';
+                toastMsg = `Punched in (${workMode})`;
+                updateElapsedLabel();
+                elapsedInterval = setInterval(updateElapsedLabel, 1000);
+            } else {
+                isPunchedIn = false;
+                onBreak = false;
+                clearInterval(elapsedInterval);
+                pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 text-[11px] font-semibold mb-4';
+                dot.className = 'w-2 h-2 rounded-full bg-indigo-500';
+                summary.textContent = `Shift ended at ${formatShortTime(now)}`;
+                breakBtn.disabled = true;
+                breakBtn.className = 'mt-4 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold border border-slate-200 text-slate-400 bg-slate-50 transition disabled:opacity-60 disabled:cursor-not-allowed';
+                document.getElementById('break-label').textContent = 'Start Break';
+
+                addTimelineEvent('Punch Out', now, workMode, noteVal, 'indigo', false);
+                statusKey = 'PUNCH_OUT';
+                toastMsg = 'Punched out successfully';
+            }
+
+            syncPunchButtonUI();
+            const payload = updateApiPreview(statusKey, false);
+            document.getElementById('punch-note').value = '';
+            await sendToHrmsApi(payload, toastMsg);
+        }
+
+        // Toggle Live HRMS API Sync
+        function toggleLiveSync() {
+            liveSyncEnabled = !liveSyncEnabled;
+            const btn = document.getElementById('live-sync-toggle');
+            if (liveSyncEnabled) {
+                btn.textContent = 'Live: ON';
+                btn.className = 'px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 shrink-0 transition';
+            } else {
+                btn.textContent = 'Live: OFF';
+                btn.className = 'px-2.5 py-1.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700 shrink-0 transition';
+            }
+        }
+
+        // Send Punch Payload to HRMS API
+        async function sendToHrmsApi(payload, successMsg) {
+            const badge = document.getElementById('api-badge');
+            if (!liveSyncEnabled) {
+                badge.textContent = 'MOCK';
+                badge.className = 'text-[10px] font-semibold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full';
+                showToast(successMsg);
+                return;
+            }
+
+            const token = document.getElementById('api-token').value.trim();
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) {
+                headers['Authorization'] = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+            }
+
+            badge.textContent = 'SENDING...';
+            badge.className = 'text-[10px] font-semibold text-sky-300 bg-sky-500/15 px-2 py-0.5 rounded-full';
+
+            try {
+                const res = await fetch(HRMS_API_URL, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    badge.textContent = `${res.status} OK`;
+                    badge.className = 'text-[10px] font-semibold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full';
+                    showToast(`${successMsg} • Synced`);
+                } else {
+                    badge.textContent = `ERR ${res.status}`;
+                    badge.className = 'text-[10px] font-semibold text-rose-300 bg-rose-500/15 px-2 py-0.5 rounded-full';
+                    showToast(`HRMS returned ${res.status} (check token/endpoint)`);
+                }
+            } catch (err) {
+                badge.textContent = 'CORS / NET';
+                badge.className = 'text-[10px] font-semibold text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-full';
+                showToast('Network/CORS blocked (use a backend proxy)');
+            }
+        }
+
+        // Timeline Event Logger
+        function addTimelineEvent(type, dateObj, mode, note, color, isManual = false) {
+            const container = document.getElementById('timeline-container');
+            const emptyState = document.getElementById('timeline-empty');
+            if (emptyState) emptyState.remove();
+
+            const datePrefix = isManual
+                ? dateObj.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) + ' • '
+                : '';
+
+            timelineEvents.unshift({
+                type,
+                time: `${datePrefix}${formatShortTime(dateObj)}`,
+                mode,
+                note,
+                color,
+                isManual
+            });
+            document.getElementById('log-count').textContent = `${timelineEvents.length} ${timelineEvents.length === 1 ? 'entry' : 'entries'}`;
+
+            const colorMap = {
+                emerald: 'bg-emerald-500 ring-emerald-100',
+                indigo: 'bg-indigo-500 ring-indigo-100',
+                amber: 'bg-amber-500 ring-amber-100'
+            };
+
+            container.innerHTML = timelineEvents.map((ev, i) => `
+                <div class="flex items-start gap-3 ${i !== timelineEvents.length - 1 ? 'pb-3 border-b border-slate-100' : ''}">
+                    <div class="mt-1 w-2.5 h-2.5 rounded-full ${colorMap[ev.color]} ring-4 shrink-0"></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <p class="text-xs font-bold text-slate-800 truncate">${ev.type}</p>
+                                ${ev.isManual ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 border border-amber-200 text-[9px] font-bold uppercase tracking-wide shrink-0">Manual</span>' : ''}
+                            </div>
+                            <span class="text-[11px] font-mono font-semibold text-slate-500 tabular-nums shrink-0">${ev.time}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                            ${ev.mode}${ev.note ? ' • ' + ev.note : ''}
+                        </p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Live API JSON Payload Generator
+        function updateApiPreview(status, markSent) {
+            const cfg = modeConfig[workMode];
+            const noteVal = (useCustomTime && document.getElementById('custom-reason').value.trim())
+                ? document.getElementById('custom-reason').value.trim()
+                : document.getElementById('punch-note').value.trim();
+
+            const timestampIso = useCustomTime
+                ? getCustomDateObj().toISOString()
+                : new Date().toISOString();
+
+            const payload = {
+                employee_id: "EMP-2041",
+                status: status,
+                timestamp: timestampIso,
+                is_manual_override: useCustomTime,
+                location: {
+                    latitude: cfg.lat,
+                    longitude: cfg.lng,
+                    geofence_verified: workMode === 'Office'
+                },
+                work_mode: workMode.toUpperCase().replace(' ', '_'),
+                note: noteVal || null,
+                device_info: {
+                    platform: "Mobile Web Portal",
+                    network: workMode === 'Office' ? "OFFICE_WIFI" : "CELLULAR_OR_HOME",
+                    app_version: "1.4.0"
+                }
+            };
+
+            document.getElementById('api-json-preview').textContent = JSON.stringify(payload, null, 2);
+
+            const badge = document.getElementById('api-badge');
+            if (markSent) {
+                badge.classList.remove('hidden');
+            }
+            return payload;
+        }
+
+        // Collapsible API Drawer
+        function toggleApiDrawer() {
+            drawerOpen = !drawerOpen;
+            const drawer = document.getElementById('api-drawer');
+            const chevron = document.getElementById('drawer-chevron');
+            drawer.style.transform = drawerOpen ? 'translateY(0)' : 'translateY(254px)';
+            chevron.style.transform = drawerOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        }
+
+        // Copy JSON Payload (iFrame-safe)
+        function copyPayload() {
+            const text = document.getElementById('api-json-preview').textContent;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('API JSON payload copied');
+            } catch (err) {
+                showToast('Unable to copy payload');
+            }
+            document.body.removeChild(ta);
+        }
+
+        // Toast Helper (No alert())
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').textContent = msg;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2400);
+        }
+
+        // Update preview JSON as user types a note or edits custom date/time
+        document.getElementById('punch-note').addEventListener('input', () => {
+            updateApiPreview(useCustomTime ? `MANUAL_${customPunchType}_READY` : (isPunchedIn ? 'PUNCH_OUT_READY' : 'PUNCH_IN_READY'), false);
+        });
+        document.getElementById('custom-date').addEventListener('input', () => {
+            if (useCustomTime) updateApiPreview(`MANUAL_${customPunchType}_READY`, false);
+        });
+        document.getElementById('custom-time').addEventListener('input', () => {
+            if (useCustomTime) updateApiPreview(`MANUAL_${customPunchType}_READY`, false);
+        });
+        document.getElementById('custom-reason').addEventListener('input', () => {
+            if (useCustomTime) updateApiPreview(`MANUAL_${customPunchType}_READY`, false);
+        });
+
+        // Boot app
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
